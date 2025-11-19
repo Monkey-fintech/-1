@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>对公客户测算小工具</title>
+    <style>
+        :root {
+            --blue: #1677ff; --purple: #722ed1; --bg: #f4f7f9;
+            --white: #ffffff; --red: #ff4d4f; --orange: #faad14;
+            --green: #52c41a; --gold: #d4b106; --dark: #1f1f1f;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg); margin: 0; padding: 20px 15px; padding-bottom: 80px; color: #333;
+        }
+
+        /* 顶部标题栏 */
+        .app-header { text-align: center; margin-bottom: 25px; }
+        .app-title { font-size: 22px; font-weight: 900; color: #003a8c; margin: 0; letter-spacing: 1px; }
+        .app-subtitle { font-size: 12px; color: #8c8c8c; margin-top: 6px; font-weight: 500; }
+
+        /* 板块标题 */
+        .section-header { display: flex; align-items: center; font-weight: 800; font-size: 16px; margin: 25px 0 12px 0; }
+        .icon-box { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 6px; margin-right: 8px; font-size: 14px; color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* 卡片通用 */
+        .card { background: var(--white); border-radius: 12px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); margin-bottom: 15px; }
+        
+        /* 控件样式 */
+        .select-wrapper { position: relative; margin-bottom: 15px; }
+        .custom-select { width: 100%; padding: 12px; font-size: 15px; font-weight: bold; border: 1px solid #d9d9d9; border-radius: 8px; outline: none; background: #fff; appearance: none; -webkit-appearance: none; color: #333; }
+        .select-arrow { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #999; font-size: 12px; }
+
+        .input-group { margin-bottom: 12px; }
+        .input-label { font-size: 13px; color: #666; margin-bottom: 6px; font-weight: 500; }
+        .form-control { width: 100%; padding: 10px; font-size: 16px; font-weight: 600; border: 1px solid #d9d9d9; border-radius: 6px; outline: none; background: #fafafa; box-sizing: border-box; transition: all 0.2s; }
+        .form-control:focus { border-color: var(--blue); background: #fff; }
+
+        /* 存量计算区 */
+        .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .action-box { background: #f0faff; padding: 15px; border-radius: 10px; border: 1px solid #bae0ff; margin-bottom: 15px; position: relative; overflow: hidden; }
+        .action-box::after { content: "支持负数测算流失"; position: absolute; top: 5px; right: 8px; font-size: 10px; color: #69c0ff; font-weight: normal; background: rgba(255,255,255,0.8); padding: 2px 5px; border-radius: 4px; }
+
+        /* 图表与表格 */
+        .chart-box { margin-top: 15px; background: #fafafa; border-radius: 8px; padding: 10px; position: relative; border: 1px dashed #e0e0e0; }
+        canvas { width: 100%; height: 200px; display: block; }
+        .compare-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+        .compare-table td { padding: 10px 5px; border-bottom: 1px solid #f0f0f0; }
+        .compare-table tr:first-child td { color: #999; font-size: 12px; padding-bottom: 5px; }
+        .col-val { text-align: right; font-weight: bold; }
+        .col-diff { text-align: right; color: var(--red); width: 35%; }
+
+        .divider { height: 1px; background: #e0e0e0; margin: 30px 10px; }
+        
+        /* 结果卡片 */
+        .res-card { background: #fff; border-radius: 10px; padding: 15px; margin-bottom: 12px; border: 1px solid #eee; border-left: 5px solid #ccc; }
+        .res-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .res-title { font-weight: 800; font-size: 16px; color: #333; }
+        .tag { font-size: 11px; padding: 4px 8px; border-radius: 4px; color: white; font-weight: 600; display: inline-block;}
+        
+        .data-row { display: flex; justify-content: space-between; background: #f8f9fa; padding: 8px; border-radius: 6px; margin-bottom: 8px; }
+        .data-item { text-align: center; flex: 1; }
+        .data-lbl { font-size: 11px; color: #888; margin-bottom: 2px; }
+        .data-val { font-size: 14px; font-weight: bold; color: #333; }
+        .advice-box { background: #f8f9fa; border-radius: 6px; padding: 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; border: 1px dashed #ddd; }
+        .sim-highlight { color: var(--blue); background: #e6f7ff; padding: 2px 5px; border-radius: 4px; }
+
+        /* 复制按钮 */
+        .btn-copy {
+            display: block; width: 100%; background: linear-gradient(135deg, #1677ff 0%, #0050b3 100%);
+            color: white; border: none; padding: 14px; border-radius: 10px;
+            font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(22, 119, 255, 0.2);
+            transition: all 0.2s;
+        }
+        .btn-copy:active { transform: scale(0.98); opacity: 0.9; }
+
+        /* 页脚 */
+        .footer { text-align: center; margin-top: 40px; border-top: 1px solid #eee; padding-top: 20px; }
+        .footer-text { color: #999; font-size: 12px; font-weight: 500; }
+        .footer-sub { color: #ccc; font-size: 11px; margin-top: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <h1 class="app-title">对公客户测算小工具</h1>
+    <div class="app-subtitle">精准营销 · 科学测算 · 攻守兼备</div>
+</div>
+
+<!-- ================= 模块一：新客拓展 ================= -->
+<div class="section-header" style="color: var(--purple)">
+    <div class="icon-box" style="background: var(--purple)">📈</div>
+    新客拓展 & 拖延成本
+</div>
+
+<div class="card" style="border-top: 4px solid var(--purple)" id="newClientCard">
+    <div class="input-label">🎯 选择营销目标</div>
+    <div class="select-wrapper">
+        <select id="targetSelect" class="custom-select" onchange="renderNewClients()">
+            <option value="1">冲刺 有效户 (日均1万)</option>
+            <option value="50">冲刺 价值中型 (日均50万)</option>
+            <option value="500">冲刺 高价值中型 (日均500万)</option>
+            <option value="5000">冲刺 大型客户 (日均5000万)</option>
+        </select>
+        <span class="select-arrow">▼</span>
+    </div>
+
+    <div class="input-group">
+        <div class="input-label">📅 测算日期 (默认今天)</div>
+        <input type="date" id="dateNew" class="form-control" onchange="renderNewClients()">
+    </div>
+    
+    <div id="newClientContent"></div>
+</div>
+
+<div class="divider"></div>
+
+<!-- ================= 模块二：存量晋升推演 ================= -->
+<div class="section-header" style="color: var(--blue)">
+    <div class="icon-box" style="background: var(--blue)">🚀</div>
+    存量客户晋升推演
+</div>
+
+<div class="card" style="border-top: 4px solid var(--blue)">
+    <div class="calc-grid">
+        <div>
+            <div class="input-label">💰 当前时点 (万)</div>
+            <input type="number" id="spot" class="form-control" placeholder="0" oninput="calcExisting()">
+        </div>
+        <div>
+            <div class="input-label">📊 当前日均 (万)</div>
+            <input type="number" id="avg" class="form-control" placeholder="0" oninput="calcExisting()">
+        </div>
+    </div>
+    <div class="input-group">
+        <div class="input-label">📅 测算日期</div>
+        <input type="date" id="dateCalc" class="form-control" onchange="calcExisting()">
+    </div>
+
+    <div class="action-box">
+        <div style="font-size:14px; font-weight:bold; color:#0050b3; margin-bottom:10px; display:flex; align-items:center;">
+            🔮 模拟进出款推演 
+        </div>
+        <div class="calc-grid" style="margin-bottom:0">
+            <div>
+                <div class="input-label" style="color:#666">操作日期</div>
+                <input type="date" id="dateAction" class="form-control" onchange="calcExisting()">
+            </div>
+            <div>
+                <div class="input-label" style="color:#666">➕ 拟存(正) / ➖ 拟转(负)</div>
+                <input type="number" id="planAmt" class="form-control" placeholder="如: 50 或 -20" style="background:#fff;" oninput="calcExisting()">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="resOldArea"></div>
+
+<!-- 一键复制按钮 -->
+<button class="btn-copy" onclick="copyReport()">📋 一键复制分析简报</button>
+
+<div class="footer">
+    <div class="footer-text">云南省分行制作</div>
+    <div class="footer-sub">v14.0 内部测算专用</div>
+</div>
+
+<script>
+    // ================== 全局配置 ==================
+    const today = new Date();
+    document.getElementById('dateNew').valueAsDate = today;
+    document.getElementById('dateCalc').valueAsDate = today;
+    document.getElementById('dateAction').valueAsDate = today;
+
+    let currentReportText = ""; // 用于存储生成的战报文本
+
+    const LEVELS = [
+        { name: "大型", val: 5000, fullName: "大型客户(5000万)" },
+        { name: "高价值中型", val: 500, fullName: "高价值中型(500万)" },
+        { name: "价值中型", val: 50, fullName: "价值中型(50万)" },
+        { name: "有效户", val: 1, fullName: "有效户(1万)" }
+    ];
+
+    // ================== 模块一：新客拓展 ==================
+    function renderNewClients() {
+        const dVal = document.getElementById('dateNew').value;
+        const targetVal = parseFloat(document.getElementById('targetSelect').value);
+        const { now, startOfYear, quarters } = getTimeData(dVal);
+        const container = document.getElementById('newClientContent');
+        const card = document.getElementById('newClientCard');
+        
+        let themeColor = "#1677ff";
+        if(targetVal === 50) themeColor = "#722ed1";
+        if(targetVal === 500) themeColor = "#faad14";
+        if(targetVal === 5000) themeColor = "#d4b106";
+        
+        card.style.borderTopColor = themeColor;
+        document.querySelector('.section-header').style.color = themeColor;
+        document.querySelector('.icon-box').style.background = themeColor;
+
+        const targetQ = quarters.find(q => q.date >= now);
+        if (!targetQ) {
+            container.innerHTML = "<div style='text-align:center;color:#999;padding:20px'>本年度已无剩余季度</div>";
+            return;
+        }
+
+        // 日期处理
+        let lastQEnd;
+        const m = now.getMonth();
+        if (m > 8) lastQEnd = new Date(now.getFullYear(), 8, 30);
+        else if (m > 5) lastQEnd = new Date(now.getFullYear(), 5, 30);
+        else if (m > 2) lastQEnd = new Date(now.getFullYear(), 2, 31);
+        else lastQEnd = new Date(now.getFullYear()-1, 11, 31);
+
+        let lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+        if (lastMonthEnd.getTime() === lastQEnd.getTime()) {
+            lastMonthEnd = new Date(now.getFullYear(), now.getMonth() - 1, 0);
+        }
+
+        const lblLM = (lastMonthEnd.getMonth()+1) + "月末";
+        const lblLQ = (lastQEnd.getMonth()+1) + "月末";
+
+        const targetTotalDays = getDayDiff(startOfYear, targetQ.date);
+        const targetVol = targetVal * targetTotalDays;
+
+        const reqNow = calcReq(startOfYear, now, targetTotalDays, targetVol);
+        const reqLM = calcReq(startOfYear, lastMonthEnd, targetTotalDays, targetVol);
+        const reqLQ = calcReq(startOfYear, lastQEnd, targetTotalDays, targetVol);
+
+        const targetName = LEVELS.find(l => l.val === targetVal).name;
+
+        const html = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span style="font-weight:bold; font-size:15px; color:#333">${targetQ.name}达标【${targetName}】</span>
+                <span style="background:${themeColor}; color:#fff; padding:3px 8px; border-radius:4px; font-size:12px;">需存 ${fmt(reqNow)}万</span>
+            </div>
+
+            <table class="compare-table">
+                <tr>
+                    <td class="col-label">介入时机</td>
+                    <td class="col-val">所需进款</td>
+                    <td class="col-diff">比今天少存</td>
+                </tr>
+                <tr>
+                    <td class="col-label">${lblLQ} <span style="color:#aaa;font-size:11px">(基准)</span></td>
+                    <td class="col-val">${reqLQ>0?fmt(reqLQ):'-'}万</td>
+                    <td class="col-diff" style="color:${themeColor}">${fmt(reqNow - reqLQ)}万</td>
+                </tr>
+                <tr>
+                    <td class="col-label">${lblLM}</td>
+                    <td class="col-val">${fmt(reqLM)}万</td>
+                    <td class="col-diff" style="color:${themeColor}">${fmt(reqNow - reqLM)}万</td>
+                </tr>
+                <tr style="background:#f8f8f8">
+                    <td class="col-label" style="color:${themeColor}"><b>今天</b> (${fmtDate(now)})</td>
+                    <td class="col-val" style="color:${themeColor}"><b>${fmt(reqNow)}万</b></td>
+                    <td class="col-diff" style="color:#999">-</td>
+                </tr>
+            </table>
+
+            <div class="chart-box">
+                <canvas id="newClientChart"></canvas>
+            </div>
+        `;
+        container.innerHTML = html;
+
+        setTimeout(() => {
+            drawSmartChart('newClientChart', startOfYear, targetQ.date, now, targetVol, reqNow, themeColor);
+        }, 100);
+    }
+
+    function calcReq(startOfYear, date, totalDays, targetVol) {
+        const daysPassed = getDayDiff(startOfYear, date);
+        const remain = totalDays - daysPassed;
+        return remain > 0 ? targetVol / remain : 0;
+    }
+
+    // ================== 模块二：存量晋升 (支持负数) ==================
+    function calcExisting() {
+        const spot = parseFloat(document.getElementById('spot').value);
+        const avg = parseFloat(document.getElementById('avg').value);
+        const planAmt = parseFloat(document.getElementById('planAmt').value);
+        const dCalcStr = document.getElementById('dateCalc').value;
+        let dActionStr = document.getElementById('dateAction').value;
+        if(!dActionStr) dActionStr = dCalcStr;
+
+        const resArea = document.getElementById('resOldArea');
+        currentReportText = ""; // 重置战报
+
+        if(isNaN(spot) || isNaN(avg) || !dCalcStr) {
+            resArea.innerHTML = "";
+            return;
+        }
+
+        const dCalc = new Date(dCalcStr); dCalc.setHours(0,0,0,0);
+        const dAction = new Date(dActionStr); dAction.setHours(0,0,0,0);
+        const year = dCalc.getFullYear();
+        const startOfYear = new Date(year, 0, 1);
+
+        const daysPassedCalc = getDayDiff(startOfYear, dCalc);
+        const volAcc = avg * daysPassedCalc;
+        const waitDays = Math.ceil((dAction - dCalc) / (1000*3600*24));
+        const volWait = spot * waitDays; 
+        const volBase = volAcc + volWait;
+        const daysBeforeAction = daysPassedCalc + waitDays;
+
+        const quarters = [
+            { name: "一季度末", date: new Date(year, 2, 31) },
+            { name: "二季度末", date: new Date(year, 5, 30) },
+            { name: "三季度末", date: new Date(year, 8, 30) },
+            { name: "年末", date: new Date(year, 11, 31) }
+        ];
+
+        let html = "";
+        let reportBody = "";
+        const isSimMode = !isNaN(planAmt);
+
+        // 战报头部
+        currentReportText = `【对公客户资产分析简报】\n`;
+        currentReportText += `📅 测算日期：${dCalcStr}\n`;
+        currentReportText += `📊 现状：时点${spot}万 / 日均${avg}万\n`;
+        if(isSimMode) {
+            const action = planAmt >= 0 ? "存入" : "转出";
+            currentReportText += `🔮 模拟：${dActionStr} ${action} ${Math.abs(planAmt)}万\n`;
+        }
+        currentReportText += `------------------------\n`;
+
+        quarters.forEach(q => {
+            if(q.date < dCalc) return;
+            const targetTotalDays = getDayDiff(startOfYear, q.date);
+            const remainDays = targetTotalDays - daysBeforeAction;
+
+            // 计算核心指标
+            const lockedAvg = volBase / targetTotalDays;
+            const driftVol = volBase + (spot * (remainDays > 0 ? remainDays : 0));
+            const driftAvg = driftVol / targetTotalDays;
+            
+            let simAvg = 0;
+            if (isSimMode && remainDays > 0) {
+                const simVol = volBase + ((spot + planAmt) * remainDays);
+                simAvg = simVol / targetTotalDays;
+            }
+
+            // 层级判定
+            const curLvlObj = LEVELS.find(l => avg >= l.val) || {name:"普通", val:0};
+            const lockedLvlObj = LEVELS.find(l => lockedAvg >= l.val);
+            const driftLvlObj = LEVELS.find(l => driftAvg >= l.val) || {name:"普通"};
+            const simLvlObj = isSimMode ? (LEVELS.find(l => simAvg >= l.val) || {name:"普通"}) : null;
+
+            let borderColor = "#ccc"; let statusTag = ""; let advice = ""; let tagColor = "#999";
+            let reportLine = `[${q.name}] `;
+
+            // === 场景A：已锁定 ===
+            if (lockedLvlObj && lockedLvlObj.val > 0) {
+                borderColor = "#d4b106"; tagColor = "#d4b106"; statusTag = `🏆 已锁定【${lockedLvlObj.name}】`;
+                reportLine += `✅ 已锁定【${lockedLvlObj.name}】。`;
+                
+                if (isSimMode) {
+                    advice = `<div class="advice-box" style="background:#f6ffed; border-color:#b7eb8f; color:#389e0d">
+                        <b>✅ 安全：</b> 即使操作后，硬性积数仍达标 <b class="sim-highlight">${fmt(lockedAvg)}万</b>，层级稳固。
+                    </div>`;
+                    reportLine += `操作后仍安全。`;
+                } else {
+                    let nextLvl = [...LEVELS].reverse().find(l => l.val > lockedAvg);
+                    if(nextLvl && remainDays > 0) {
+                         const need = (nextLvl.val * targetTotalDays - driftVol) / remainDays;
+                         advice = `<div class="advice-box" style="background:#fffbe6; border-color:#ffe58f; color:#b7950b">
+                            <b>🔥 晋升策略：</b> 距【${nextLvl.name}】缺口 <b>${fmt(need)}</b> 万。
+                        </div>`;
+                         reportLine += `距下一级差${fmt(need)}万。`;
+                    } else {
+                         advice = `<div class="advice-box" style="background:#fffbe6; border-color:#ffe58f; color:#b7950b">
+                            <b>👑 顶级状态：</b> 稳居最高层级。
+                        </div>`;
+                    }
+                }
+            } 
+            // === 场景B：未锁定 ===
+            else {
+                if (isSimMode) {
+                    // B1: 模拟模式 (含负数处理)
+                    if (planAmt < 0) {
+                        borderColor = "#faad14"; tagColor = "#faad14"; statusTag = "📉 资金流出推演";
+                        let warningText = "";
+                        if (simAvg < curLvlObj.val && curLvlObj.val > 0) {
+                            warningText = `⚠️ <b>流失预警：</b> 转出后跌破【${curLvlObj.name}】！<br>建议挽留资金或在别处补足。`;
+                            borderColor = "#ff4d4f"; tagColor = "#ff4d4f";
+                            reportLine += `⚠️ 警告：转出后将降级至${fmt(simAvg)}万。`;
+                        } else {
+                            warningText = `🆗 <b>安全水位：</b> 转出后仍保住【${simLvlObj.name}】。<br>日均降至 ${fmt(simAvg)}万。`;
+                            reportLine += `转出后仍达标(${fmt(simAvg)}万)。`;
+                        }
+                        advice = `<div class="advice-box" style="background:${borderColor==='#ff4d4f'?'#fff1f0':'#fffbe6'}; border-color:${borderColor==='#ff4d4f'?'#ffa39e':'#ffe58f'}; color:${borderColor==='#ff4d4f'?'#cf1322':'#d48806'}">
+                            ${warningText}
+                        </div>`;
+
+                    } else {
+                        borderColor = "#1677ff"; tagColor = "#1677ff"; statusTag = "🔮 存入推演";
+                        let simText = "";
+                        if (simAvg >= curLvlObj.val && curLvlObj.val > 0) {
+                             if (simLvlObj.val > curLvlObj.val) simText = `🚀 升级为【${simLvlObj.name}】`;
+                             else simText = `✅ 保住【${simLvlObj.name}】`;
+                        } else if (simAvg < curLvlObj.val && curLvlObj.val > 0) {
+                             simText = `⚠️ 仍降级 (资金不足)`;
+                        } else {
+                             simText = `达到【${simLvlObj.name}】`;
+                        }
+                        advice = `<div class="advice-box" style="background:#e6f7ff; border-color:#91caff; color:#0050b3">
+                            <b>📊 结果：</b> 存入后日均 <b style="font-size:15px">${fmt(simAvg)}万</b> (${simText})
+                        </div>`;
+                        reportLine += `存入后日均${fmt(simAvg)}万，${simText}。`;
+                    }
+                } else {
+                    // B2: 缺口分析模式
+                    if (driftAvg < curLvlObj.val && curLvlObj.val > 0) {
+                        borderColor = "#ff4d4f"; tagColor = "#ff4d4f"; statusTag = `⚠️ 跌破【${curLvlObj.name}】`;
+                        const need = (curLvlObj.val * targetTotalDays - driftVol) / remainDays;
+                        advice = `<div class="advice-box" style="background:#fff1f0; border-color:#ffa39e; color:#cf1322">
+                            <b>🛡️ 保级策略：</b> 需在 ${fmtDate(dAction)} 进款 <b>${fmt(need)}</b> 万。
+                        </div>`;
+                        reportLine += `预警！需进款${fmt(need)}万保级。`;
+                    } else {
+                        borderColor = "#1677ff"; tagColor = "#1677ff"; statusTag = `✅ 暂且达标【${driftLvlObj.name}】`;
+                        let nextLvl = [...LEVELS].reverse().find(l => l.val > driftAvg);
+                        if(nextLvl && remainDays > 0) {
+                            const need = (nextLvl.val * targetTotalDays - driftVol) / remainDays;
+                            advice = `<div class="advice-box" style="background:#f0faff; border-color:#bae0ff; color:#0050b3">
+                                <b>🚀 晋升策略：</b> 距【${nextLvl.name}】需进款 <b>${fmt(need)}</b> 万。
+                            </div>`;
+                            reportLine += `稳健。距下一级需${fmt(need)}万。`;
+                        } else {
+                            advice = `<div class="advice-box" style="background:#f0faff; border-color:#bae0ff; color:#0050b3">
+                                <b>🆗 现状：</b> 维持现状可达标。
+                            </div>`;
+                            reportLine += `稳健达标。`;
+                        }
+                    }
+                }
+            }
+
+            html += `
+            <div class="res-card" style="border-left-color: ${borderColor}">
+                <div class="res-head">
+                    <span class="res-title">${q.name}</span>
+                    <span class="tag" style="background:${tagColor}">${statusTag}</span>
+                </div>
+                <div class="data-row">
+                    <div class="data-item">
+                        <div class="data-lbl">锁定值 (余额0)</div>
+                        <div class="data-val" style="color:${lockedAvg>0?'#d4b106':'#999'}">${fmt(lockedAvg)}</div>
+                    </div>
+                    <div class="data-item" style="border-left:1px solid #eee">
+                        <div class="data-lbl">预测值 (现状)</div>
+                        <div class="data-val">${fmt(driftAvg)}</div>
+                    </div>
+                    ${isSimMode ? `
+                    <div class="data-item" style="border-left:1px solid #eee; background:${planAmt<0?'#fff1f0':'#e6f7ff'};">
+                        <div class="data-lbl" style="color:${planAmt<0?'#cf1322':'#0050b3'}">推演值 (${planAmt}万)</div>
+                        <div class="data-val" style="color:${planAmt<0?'#cf1322':'#0050b3'}">${fmt(simAvg)}</div>
+                    </div>` : ''}
+                </div>
+                ${advice}
+            </div>`;
+            
+            currentReportText += reportLine + "\n";
+        });
+        
+        resArea.innerHTML = html || "<div style='text-align:center;color:#999'>无剩余季度</div>";
+    }
+
+    // ================== 复制功能 ==================
+    function copyReport() {
+        if (!currentReportText) {
+            alert("请先输入数据进行测算");
+            return;
+        }
+        
+        const textArea = document.createElement("textarea");
+        textArea.value = currentReportText;
+        document.body.appendChild(textArea);
+        textArea.select();
+        
+        try {
+            document.execCommand('copy');
+            alert("✅ 战报已复制，可直接粘贴发送！");
+        } catch (err) {
+            alert("复制失败，请手动复制");
+        }
+        document.body.removeChild(textArea);
+    }
+
+    // ================== 图表与工具 ==================
+    function drawSmartChart(canvasId, startDate, endDate, currDate, totalVol, currentReq, color) {
+        const canvas = document.getElementById(canvasId);
+        if(!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+        const W = rect.width; const H = rect.height;
+        
+        const padLeft = 40; const padBottom = 25; const padTop = 20; const padRight = 20;
+        const graphW = W - padLeft - padRight; const graphH = H - padTop - padBottom;
+        const totalDays = getDayDiff(startDate, endDate);
+        const currIdx = getDayDiff(startDate, currDate);
+        const maxVal = currentReq * 1.25;
+
+        ctx.beginPath(); ctx.strokeStyle='#ddd'; ctx.lineWidth=1;
+        ctx.moveTo(padLeft, padTop); ctx.lineTo(padLeft, H-padBottom); ctx.lineTo(W-padRight, H-padBottom); ctx.stroke();
+
+        ctx.fillStyle='#999'; ctx.font='10px Arial'; ctx.textAlign='center';
+        ctx.fillText("年初", padLeft, H-padBottom+12); ctx.fillText("目标季末", W-padRight, H-padBottom+12);
+        ctx.textAlign='right'; ctx.textBaseline='middle';
+        ctx.fillText(Math.floor(maxVal)+"万", padLeft-5, padTop); ctx.fillText("0", padLeft-5, H-padBottom);
+
+        ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2;
+        let started = false;
+        for(let i=0; i<totalDays-2; i++) {
+            const val = totalVol/(totalDays-i);
+            if(val>maxVal) continue;
+            const x = padLeft + (i/totalDays)*graphW;
+            const y = (H-padBottom) - (val/maxVal)*graphH;
+            if(!started){ ctx.moveTo(x,y); started=true;} else ctx.lineTo(x,y);
+        }
+        ctx.stroke();
+
+        const px = padLeft + (currIdx/totalDays)*graphW;
+        const py = (H-padBottom) - (currentReq/maxVal)*graphH;
+        if(py>padTop) {
+            ctx.beginPath(); ctx.setLineDash([4,4]); ctx.strokeStyle='#ff4d4f';
+            ctx.moveTo(px, py); ctx.lineTo(px, H-padBottom); ctx.stroke();
+            ctx.beginPath(); ctx.strokeStyle=color;
+            ctx.moveTo(padLeft, py); ctx.lineTo(px, py); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath(); ctx.fillStyle='#ff4d4f'; ctx.arc(px, py, 5, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='#fff'; ctx.arc(px, py, 2, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='#ff4d4f'; ctx.textAlign='center'; ctx.fillText(fmtDate(currDate), px, H-padBottom+12);
+        }
+    }
+
+    function getTimeData(dStr) {
+        const now = new Date(dStr); now.setHours(0,0,0,0);
+        const year = now.getFullYear();
+        const startOfYear = new Date(year, 0, 1);
+        const quarters = [
+            { name: "一季度末", date: new Date(year, 2, 31) },
+            { name: "二季度末", date: new Date(year, 5, 30) },
+            { name: "三季度末", date: new Date(year, 8, 30) },
+            { name: "年末", date: new Date(year, 11, 31) }
+        ];
+        return { now, startOfYear, quarters };
+    }
+    function getDayDiff(d1, d2) { return Math.floor((d2 - d1) / 86400000) + 1; }
+    function fmt(n) { if(n>10000) return (n/10000).toFixed(2)+"亿"; return n.toFixed(2); }
+    function fmtDate(d) { return (d.getMonth()+1)+"."+d.getDate(); }
+    
+    window.onload = function() { renderNewClients(); }
+</script>
+</body>
+</html>
